@@ -33,7 +33,6 @@ export async function checkLoginStatus(): Promise<boolean> {
 	const {
 		data: { session },
 	} = await supabase.auth.getSession();
-	console.log("SEessiosn: ", session);
 	return session !== null;
 }
 

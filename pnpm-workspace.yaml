@@ -1,0 +1,9 @@
+# pnpm 11 reads these settings only from this file, not from .npmrc or package.json.
+# Electron Forge requires the hoisted layout.
+nodeLinker: hoisted
+allowBuilds:
+  bufferutil: false
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+  utf-8-validate: false

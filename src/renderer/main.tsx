@@ -29,7 +29,6 @@ function Main() {
 				error,
 			} = await supabase.auth.getUser();
 
-			console.log("USER IN SIDEBAR: ", user);
 
 			if (error) {
 				console.error("Failed to fetch user:", error);
