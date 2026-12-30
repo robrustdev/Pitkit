@@ -1,8 +1,11 @@
 // src/services/SupabaseService.ts
 import { createClient, Session, SupabaseClient, User } from "@supabase/supabase-js";
-import S3 from "./S3";
-import path from "path";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, S3_BUCKET, S3_REGION } from "../utils/config";
+import { promises as fs } from "fs";
+import { GHOSTS_BUCKET, LEGACY_GHOSTS_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from "../utils/config";
+
+// "<user id>/<sha256>.trn", the only key shape the storage policy accepts.
+// Older rows use "trainers/<user id>/<sha256>.trn" and live in the legacy S3 bucket.
+const STORAGE_KEY_PATTERN = /^[0-9a-f-]{36}\/[0-9a-f]{64}\.trn$/;
 
 export interface Trainer {
 	id: number;
@@ -30,22 +33,16 @@ type TrainerRow = {
 
 export default class SupabaseService {
 	public supabase: SupabaseClient;
-	private s3: S3;
-	private bucket: string;
-	private region: string;
 
 	constructor() {
 		const url = SUPABASE_URL;
 		const key = SUPABASE_ANON_KEY;
-		this.bucket = S3_BUCKET;
-		this.region = S3_REGION;
 
-		if (!url || !key || !this.bucket || !this.region) {
-			throw new Error("Missing one of SUPABASE_URL, SUPABASE_ANON_KEY, S3_BUCKET or S3_REGION in env");
+		if (!url || !key) {
+			throw new Error("Missing SUPABASE_URL or SUPABASE_ANON_KEY");
 		}
 
 		this.supabase = createClient(url, key);
-		this.s3 = new S3();
 	}
 
 	setSession(session: { access_token: string; refresh_token: string }) {
@@ -87,12 +84,18 @@ export default class SupabaseService {
 		const session = await this.getSession();
 		if (!session) throw new Error("Must be signed in to upload trainer");
 
-		const { userId, map, laptime, filePath, fileName, fileHash, recordedAt, bike, bikeCategory } = opts;
+		const { map, laptime, filePath, fileName, fileHash, recordedAt, bike, bikeCategory } = opts;
 
-		// 1) Build a *deterministic* key based on user + hash
-		const s3Key = `trainers/${userId}/${fileHash}${path.extname(fileName)}`;
+		// 1) Build a *deterministic* key based on user + hash. The storage policy rejects any other user's prefix,
+		//    so take the id from the session rather than from the caller.
+		const userId = session.user.id;
+		const fileKey = `${userId}/${fileHash}.trn`;
 
-		// 2) Try inserting the metadata row, but do NOTHING on conflict (same user_id+file_hash)
+		// 2) Upload before recording the row, so a failed upload is retried next time instead of
+		//    leaving a row that points at a missing file
+		await this.uploadGhostFile(filePath, fileKey);
+
+		// 3) Try inserting the metadata row, but do NOTHING on conflict (same user_id+file_hash)
 		const { data, error } = await this.supabase
 			.from("trainers")
 			.upsert(
@@ -104,7 +107,7 @@ export default class SupabaseService {
 					bike: bike,
 					bike_category: bikeCategory,
 					file_hash: fileHash,
-					file_key: s3Key,
+					file_key: fileKey,
 				},
 				{
 					onConflict: "user_id,file_hash",
@@ -118,16 +121,34 @@ export default class SupabaseService {
 			throw error;
 		}
 
-		// 3) If `data` is empty, it meant a conflict happened → skip S3
+		// 4) If `data` is empty, it meant a conflict happened
 		if (!data || data?.length === 0) {
-			console.log(`↩️  Trainer ${fileName} already exists; skipping S3 upload.`);
+			console.log(`↩️  Trainer ${fileName} already exists.`);
 			return;
 		}
 
-		// 4) Otherwise *upload* to S3 now that the row is safely in your DB
-		await this.s3.uploadLocalFile(filePath, s3Key);
+		console.log(`✅  Uploaded ${fileName} and recorded in DB.`);
+	}
 
-		console.log(`✅  Uploaded ${fileName} → S3 and recorded in DB.`);
+	/** Uploads as the signed-in user; the bucket's RLS policy decides whether the write is allowed. */
+	private async uploadGhostFile(filePath: string, fileKey: string): Promise<void> {
+		const { error } = await this.supabase.storage.from(GHOSTS_BUCKET).upload(fileKey, await fs.readFile(filePath), {
+			contentType: "application/octet-stream",
+			upsert: false,
+		});
+
+		// Keys are content hashes, so an existing object is this same file from an earlier attempt.
+		// storage-js reports duplicates as a generic 400, leaving only the message to tell them apart.
+		if (error && error.message !== "The resource already exists") {
+			throw error;
+		}
+	}
+
+	private getGhostUrl(fileKey: string): string {
+		if (STORAGE_KEY_PATTERN.test(fileKey)) {
+			return this.supabase.storage.from(GHOSTS_BUCKET).getPublicUrl(fileKey).data.publicUrl;
+		}
+		return `${LEGACY_GHOSTS_URL}/${encodeURIComponent(fileKey)}`;
 	}
 
 	/**
@@ -166,7 +187,7 @@ export default class SupabaseService {
 			laptime: t.laptime,
 			recorded_at: t.recorded_at,
 			file_key: t.file_key,
-			file_url: `https://${this.bucket}.s3.${this.region}.amazonaws.com/${encodeURIComponent(t.file_key)}`,
+			file_url: this.getGhostUrl(t.file_key),
 		}));
 	}
 }
