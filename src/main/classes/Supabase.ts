@@ -45,8 +45,13 @@ export default class SupabaseService {
 		this.supabase = createClient(url, key);
 	}
 
-	setSession(session: { access_token: string; refresh_token: string }) {
-		this.supabase.auth.setSession(session);
+	/** Mirrors the renderer's login state. Pass null to sign out. */
+	async setSession(session: { access_token: string; refresh_token: string } | null) {
+		// setSession(null) throws and keeps the old login, so signing out has to be explicit
+		const { error } = session
+			? await this.supabase.auth.setSession(session)
+			: await this.supabase.auth.signOut({ scope: "local" });
+		if (error) console.error("Failed to update login state:", error.message);
 	}
 
 	async getSession(): Promise<Session | null> {

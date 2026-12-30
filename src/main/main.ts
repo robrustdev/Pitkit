@@ -335,9 +335,9 @@ ipcMain.handle("supabase-get-trainers", async (_) => {
 	return modManager.sb.getTrainers();
 });
 
-ipcMain.handle("supabase-set-auth", async (_, session: { access_token: string; refresh_token: string }) => {
+ipcMain.handle("supabase-set-auth", async (_, session: { access_token: string; refresh_token: string } | null) => {
 	if (!modManager) return;
-	modManager.sb.setSession(session);
+	await modManager.sb.setSession(session);
 });
 
 ipcMain.handle("upload-trainers", async (_) => {
