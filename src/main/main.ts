@@ -41,7 +41,7 @@ updateElectronApp({
 	onNotifyUser: async ({ releaseNotes, releaseName }) => {
 		log.info("releaseNotes: ", releaseNotes);
 		if (!releaseNotes.trim()) {
-			const response = await fetch("https://api.github.com/repos/bobby-rust/Pitkit/releases/latest", {
+			const response = await fetch("https://api.github.com/repos/robrustdev/Pitkit/releases/latest", {
 				headers: {
 					"Content-Type": "application/json",
 					"User-Agent": "PitKit",

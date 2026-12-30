@@ -43,7 +43,7 @@ const config: ForgeConfig = {
 			name: "@electron-forge/publisher-github",
 			config: {
 				repository: {
-					owner: "bobby-rust",
+					owner: "robrustdev",
 					name: "Pitkit",
 				},
 				prerelease: false,
