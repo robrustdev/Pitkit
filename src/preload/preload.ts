@@ -52,7 +52,7 @@ export interface ModalAPI {
 export interface SupabaseAPI {
 	uploadTrainer: (args: { userId: string; map: string; lapTime: number; filePath: string; fileName: string }) => void;
 	getTrainers: () => any;
-	setSupabaseAuth: (session: { access_token: string; refresh_token: string }) => void;
+	setSupabaseAuth: (session: { access_token: string; refresh_token: string } | null) => void;
 }
 
 const electronAPI: ElectronAPI = {
@@ -155,7 +155,7 @@ const supabaseAPI = {
 	 * userId: string
 	 */
 	getTrainers: () => ipcRenderer.invoke("supabase-get-trainers"),
-	setSupabaseAuth: (session: { access_token: string; refresh_token: string }) =>
+	setSupabaseAuth: (session: { access_token: string; refresh_token: string } | null) =>
 		ipcRenderer.invoke("supabase-set-auth", session),
 };
 

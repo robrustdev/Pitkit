@@ -8,13 +8,18 @@ export default function Ghosts() {
 	const username = useContext(UserContext);
 
 	useEffect(() => {
+		if (!username) {
+			setData(null);
+			return;
+		}
+
+		let cancelled = false;
 		async function fetchData() {
 			// 1) pull your raw rows
 			const trainers = await window.supabaseAPI.getTrainers();
 			// 2) map them into LapTime
 
-			console.log("Got trainers: ", trainers);
-			const lapTimes: LapTime[] = trainers.map(
+			const lapTimes: LapTime[] = (trainers ?? []).map(
 				(t: { username: any; map: any; laptime: any; bike: any; bike_category: string; file_url: string }) => ({
 					username: t.username || "",
 					mapName: t.map,
@@ -24,14 +29,14 @@ export default function Ghosts() {
 					fileUrl: t.file_url,
 				})
 			);
-			setData(lapTimes);
+			if (!cancelled) setData(lapTimes);
 		}
 		fetchData();
-	}, []);
+		return () => {
+			cancelled = true;
+		};
+	}, [username]);
 
-	useEffect(() => {
-		console.log("set data: ", data);
-	}, [data]);
 	return (
 		<div className="ghosts">
 			<h1>Ghosts</h1>
