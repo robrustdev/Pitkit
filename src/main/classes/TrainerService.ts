@@ -5,6 +5,7 @@ import { cpRecurse } from "../utils/FileSystemUtils";
 import SupabaseService from "./Supabase";
 import { computeFileHash } from "../utils/fileHash";
 import { downloadFile } from "../utils/downloadFile";
+import { ghostFilePath } from "../utils/ghostFilePath";
 import { ModalManager } from "./ModalManager";
 import { mainWindow } from "../main";
 
@@ -34,12 +35,10 @@ export default class TrainerService {
 	}
 
 	public async installTrainer(trainer: any) {
-		const fileName = trainer.mapName + "_" + trainer.bikeCategory + ".trn";
-
 		const profiles = this.getProfiles();
 		let profile: string;
 		if (profiles.length === 1) {
-			profile = profiles[0];
+			profile = path.basename(profiles[0]);
 		} else {
 			profile = await this.#modalManager.selectOption(
 				mainWindow,
@@ -62,8 +61,7 @@ export default class TrainerService {
 		}
 
 		const trainersPath = path.join(profiles[profileIdx], "trainers");
-		await downloadFile(trainer.fileUrl, path.join(trainersPath, fileName));
-		// await downloadFile(trainer.fileUrl, path.join(trainersPath, "test.trn"));
+		await downloadFile(trainer.fileUrl, ghostFilePath(trainersPath, trainer.mapName, trainer.bikeCategory));
 	}
 
 	/**

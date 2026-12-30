@@ -29,8 +29,13 @@ export default function LeaderboardTable({ data }: Props) {
 
 	async function installGhost(row: any) {
 		console.log("Installing ghost: ", row);
-		await window.modManagerAPI.installGhost(row);
-		alert("Successfully installed ghost");
+		try {
+			await window.modManagerAPI.installGhost(row);
+			alert("Successfully installed ghost");
+		} catch (err) {
+			console.error("Error installing ghost:", err);
+			alert("Could not install ghost: " + (err instanceof Error ? err.message : err));
+		}
 	}
 
 	// 1) State for filters
