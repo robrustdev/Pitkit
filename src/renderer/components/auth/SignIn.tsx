@@ -17,8 +17,6 @@ export default function SignIn() {
 			// signUp now returns { user: User|null; session: Session|null }
 			const { user, session } = await signIn(formData);
 
-			console.log("Sesssion: ", session);
-
 			// if you get a session back, the sign-up was successful
 			if (session) {
 				navigate("/");

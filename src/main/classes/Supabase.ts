@@ -46,7 +46,6 @@ export default class SupabaseService {
 	}
 
 	setSession(session: { access_token: string; refresh_token: string }) {
-		console.log("Setting session: ", session);
 		this.supabase.auth.setSession(session);
 	}
 
@@ -55,7 +54,6 @@ export default class SupabaseService {
 			data: { session },
 			error,
 		} = await this.supabase.auth.getSession();
-		console.log("Got session: ", session);
 		if (error) throw error;
 		return session;
 	}
