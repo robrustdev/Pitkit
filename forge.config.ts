@@ -26,7 +26,9 @@ const config: ForgeConfig = {
 			await fs.copy(modulePath, targetPath);
 		},
 	},
-	rebuildConfig: {},
+	// Our only native modules (bufferutil, utf-8-validate) are optional and ship prebuilt Node-API binaries,
+	// so skip compiling them. If a native module without prebuilds is added, list it here.
+	rebuildConfig: { onlyModules: [] },
 	makers: [
 		new MakerSquirrel({
 			setupIcon: "./src/renderer/assets/favicon.ico",
